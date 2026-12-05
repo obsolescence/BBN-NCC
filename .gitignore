@@ -14,6 +14,7 @@ work/conv/__pycache__/
 work/conv/capture.out
 *.pyc
 
-# Fonts are installed locally, not redistributed (Swiss 721 is a commercial
-# Bitstream face).  See panel/README.md.
-panel/fonts/
+# Swiss 721 is a commercial Bitstream face: installed locally, not
+# redistributed.  Teletype33 is free and ships with the repo.
+panel/fonts/*
+!panel/fonts/Teletype33.ttf

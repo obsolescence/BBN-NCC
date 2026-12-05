@@ -84,12 +84,12 @@ the simulator keeps the remote console on 1025 for manual use.
 
 ## Fonts
 
-The instrument labels use Swiss 721 Bold BT and the printer pane Teletype33
-when those faces are installed (`~/.local/share/fonts`, then `fc-cache`);
-otherwise the panel falls back to the system sans and monospace faces.  The
-font files are not redistributed in this repository (Swiss 721 is a
-commercial Bitstream face); install them from your own copy or the system
-package, and the panel finds them by name.
+The instrument labels use Swiss 721 Bold BT and the printer pane Teletype33.
+Teletype33 is free and ships in `panel/fonts/`.  Swiss 721 is a commercial
+Bitstream face and is not redistributed here; install it from your own copy.
+Put both in `~/.local/share/fonts` and run `fc-cache`; the panel looks them
+up by name.  Without Swiss 721 it falls back to the system sans for the
+labels and keeps Teletype33 for the printer.
 
 ## Files
 
