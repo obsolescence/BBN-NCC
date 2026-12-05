@@ -47,6 +47,15 @@ extern int32 dev_int, dev_enb;                          /* interrupt state */
 #define NCC         030
 #define NCC_LAMP_HI 031
 
+/* Virtual panel bridge.  The panel program cannot poll the SCP while the
+   machine runs: the remote console pauses the simulator for one command at a
+   time, and text typed at a running machine reaches the NCC's own DDT console.
+   Instead the device publishes its registers to a small file and reads the
+   switch word back from another, at 10 Hz.  The files are fixed so the panel
+   needs no configuration; writes are atomic (write + rename). */
+#define PANEL_STATUS "/tmp/ncc-panel.status"
+#define PANEL_CMD    "/tmp/ncc-panel.cmd"
+
 #define DBG_IOT     0x0001
 
 static uint16 ncc_sw = 0177777;         /* switches, active low, all off */
@@ -55,12 +64,13 @@ static int32  ncc_alarm = 0;
 
 int32 ncc_io (int32 inst, int32 fnc, int32 dat, int32 dev);
 t_stat ncc_reset (DEVICE *dptr);
+t_stat ncc_svc (UNIT *uptr);
 t_stat ncc_set_sw (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
 t_stat ncc_show_sw (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
 
 DIB ncc_dib = { NCC, 2, IOBUS, IOBUS, INT_V_NONE, INT_V_NONE, &ncc_io, 0 };
 
-UNIT ncc_unit = { UDATA (NULL, 0, 0) };
+UNIT ncc_unit = { UDATA (&ncc_svc, UNIT_IDLE, 0) };
 
 REG ncc_reg[] = {
     { ORDATA (SW, ncc_sw, 16) },
@@ -128,6 +138,36 @@ t_stat ncc_reset (DEVICE *dptr)
 {
     ncc_lamps = 0;                                      /* switches stay put */
     ncc_alarm = 0;
+    if (!(ncc_dev.flags & DEV_DIS))                     /* only when enabled */
+        sim_activate_after (&ncc_unit, 100000);         /* panel bridge, 100 ms */
+    return SCPE_OK;
+}
+
+/* Panel bridge service.  Publish the registers, read the switch word back.
+   The files are replaced atomically so the panel never sees a half write. */
+
+t_stat ncc_svc (UNIT *uptr)
+{
+    FILE *f;
+    char line[128];
+    unsigned int v;
+
+    if ((f = fopen (PANEL_CMD, "r")) != NULL) {
+        if ((fgets (line, sizeof line, f) != NULL) &&
+            (sscanf (line, "SW %o", &v) == 1))
+            ncc_sw = (uint16) v;
+        fclose (f);
+        }
+
+    if ((f = fopen (PANEL_STATUS ".tmp", "w")) != NULL) {
+        fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\n",
+                 (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
+                 (int) ncc_alarm);
+        fclose (f);
+        rename (PANEL_STATUS ".tmp", PANEL_STATUS);
+        }
+
+    sim_activate_after (uptr, 100000);                  /* 100 milliseconds */
     return SCPE_OK;
 }
 
@@ -156,8 +196,8 @@ t_stat ncc_show_sw (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
 #define TTY1        010
 #define TTY1_OUT_WAIT 1000                              /* printing delay, instrs */
 
-static TMLN tty1_ldsc[1] = { { 0 } };
-static TMXR tty1_desc = { 1, 0, 0, tty1_ldsc };
+static TMLN tty1_ldsc[4] = { { 0 }, { 0 }, { 0 }, { 0 } };
+static TMXR tty1_desc = { 4, 0, 0, tty1_ldsc };
 
 /* The TTY interrupt line is shared with the console (h316_stddev.c).  TTY1
    reports its own pending state through SKS fn4, and the output-done
@@ -260,13 +300,18 @@ int32 tty1_io (int32 inst, int32 fnc, int32 dat, int32 dev)
 
 static void tty1_putc (int32 ch)
 {
+    int i;
+
     ch = sim_tt_outcvt (ch & 0377, TT_MODE_7B | TTUF_KSR);
     if (ch < 0)                                         /* not printable */
         return;
     if ((tty1_unit.flags & UNIT_ATT) == 0)
         return;
-    if (tty1_unit.tmxr)
-        tmxr_putc_ln (&tty1_ldsc[0], ch);
+    if (tty1_unit.tmxr) {                               /* all viewers get it */
+        for (i = 0; i < tty1_desc.lines; i++)
+            if (tty1_ldsc[i].conn)
+                tmxr_putc_ln (&tty1_ldsc[i], ch);
+        }
     else if (tty1_unit.fileref) {
         fputc (ch, tty1_unit.fileref);
         fflush (tty1_unit.fileref);                     /* survive a kill */

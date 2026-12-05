@@ -13,3 +13,7 @@ work/run/*.txt
 work/conv/__pycache__/
 work/conv/capture.out
 *.pyc
+
+# Fonts are installed locally, not redistributed (Swiss 721 is a commercial
+# Bitstream face).  See panel/README.md.
+panel/fonts/
