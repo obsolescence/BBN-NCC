@@ -338,7 +338,10 @@ class Panel:
             bw, bh = (int(v) for v in size.lower().split("x"))
         except ValueError:
             bw, bh = 2048, 1152
-        root.geometry("%dx%d+0+0" % (bw, bh))
+        if os.environ.get("NCC_PANEL_FULLSCREEN", "") not in ("", "0"):
+            root.attributes("-fullscreen", True)
+        else:
+            root.geometry("%dx%d+0+0" % (bw, bh))
         root.minsize(640, 360)
         root.configure(bg="#000000")        # letterbox bars
         root.bind("<Escape>", lambda e: root.destroy())

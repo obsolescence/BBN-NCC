@@ -24,7 +24,9 @@ desk-case machine and are not wired to the simulator.  The NCC half is live.
    Teletype33.  The Hermes/venv python's Tk cannot.
 
    `NCC_PANEL_SIZE=900x506` changes the window size (default `2048x1152`,
-   16:9).  Escape closes the window.
+   16:9).  Escape closes the window.  `NCC_PANEL_FULLSCREEN=1` makes it
+   fill the screen with no window decorations, which is what a dedicated
+   exhibit display wants; the 16:9 content is letterboxed inside it.
 
 ## Window and scaling
 

@@ -87,6 +87,7 @@ here, build from the fallback snapshot instead:
 
     cd backup/open-simh
     patch -p1 < ../../sim/h316-rtc.patch
+    cp ../../sim/h316_ncc.c H316/
     make h316
 
 ## Running
