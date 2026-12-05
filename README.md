@@ -50,6 +50,9 @@ Known limitations (details in `first-plan.md` sections 13-14):
                                imp12-ncc.ini
     sim/                     our simulator changes: h316_ncc.c (the NCC panel
                              and TTY1 device) and ncc-h316.patch
+    backup/open-simh/        fallback snapshot of the full patched Open SIMH
+                             tree, in case upstream or the patch sources
+                             change (see backup/README.md)
 
 The BBN documents used to reconstruct this (the NCC listing, TIR-90, BBN 1822)
 are not included in this repository.
@@ -70,6 +73,12 @@ simulator.  The base is Open SIMH with the arpanet-zoo H316 patches:
 
 The resulting binary is `BIN/h316`.  Both new devices (NCC and TTY1) are
 disabled by default, so a stock H316 configuration is unaffected.
+
+If the upstream tree or the patches are no longer available in the form used
+here, build from the fallback snapshot instead:
+
+    cd backup/open-simh
+    make h316
 
 ## Running
 
