@@ -112,6 +112,19 @@ simulation and gives the `sim>` prompt.
 Ports (all 127.0.0.1): IMP 5 hi1 12004 <-> 12005 converter 12007 <-> 12006
 NCC hi1; IMP 5 mi1 13005 <-> 13006 IMP 6; IMP 5 mi2 13015 <-> 13016 IMP 12.
 
+### Running on a slow host, or as an exhibit
+
+The RTC advances simulated time with executed instructions, not with the wall
+clock.  One tick is 100 microseconds and the tick is 3200 instructions, so
+`set throttle 1000/1` (one thousand instructions per millisecond, the speed
+the H316's timing assumes) makes simulated time track real time.  Add it to
+both the NCC and the IMP configuration: the log then prints at the pace a
+1971 visitor saw, and the lamps stop flashing the periodic lamp test that a
+fast-forwarded clock triggers.  Measured on a Raspberry Pi Zero 2 (ncc.local,
+1024x600 display): about a quarter of one core per simulator, boot in under a
+minute, panel and printer live.  Run the panel with
+`NCC_PANEL_FULLSCREEN=1` on an exhibit display.
+
 ## Provenance
 
 - NCC 52: the object code was recovered from the OCR'd BBN listing by
