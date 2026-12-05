@@ -1,0 +1,157 @@
+--- a/makefile
++++ b/makefile
+@@ -1782,7 +1782,8 @@
+ H316 = ${H316D}/h316_stddev.c ${H316D}/h316_lp.c ${H316D}/h316_cpu.c \
+ 	${H316D}/h316_sys.c ${H316D}/h316_mt.c ${H316D}/h316_fhd.c \
+ 	${H316D}/h316_dp.c ${H316D}/h316_rtc.c ${H316D}/h316_imp.c \
+-	${H316D}/h316_hi.c ${H316D}/h316_mi.c ${H316D}/h316_udp.c
++	${H316D}/h316_hi.c ${H316D}/h316_mi.c ${H316D}/h316_udp.c \
++	${H316D}/h316_ncc.c
+ H316_OPT = -I ${H316D} -D VM_IMPTIP
+ 
+ 
+--- a/H316/CMakeLists.txt
++++ b/H316/CMakeLists.txt
+@@ -28,6 +28,7 @@
+         h316_hi.c
+         h316_mi.c
+         h316_udp.c
++        h316_ncc.c
+     INCLUDES
+         ${CMAKE_CURRENT_SOURCE_DIR}
+     DEFINES
+--- a/H316/h316_stddev.c
++++ b/H316/h316_stddev.c
+@@ -255,6 +255,33 @@
+     { UDATA (NULL, UNIT_SEQ+UNIT_ATTABLE, 0) }
+     };
+ 
++/* The TTY interrupt line is shared by the console TTY and the NCC's TTY1:
++   the NCC listing's handler ("TTY INTERRUPT, COMMON TO TTY AND TT1") tests
++   each device with SKS fn4.  One pending flag per device, and INT_TTY is
++   the OR of them. */
++
++static int32 tty_con_int = 0;
++
++extern int32 tty1_int_pending (void);                   /* h316_ncc.c */
++
++int32 tty_con_int_pending (void)
++{
++return tty_con_int;
++}
++
++static void tty_int_set (void)
++{
++tty_con_int = 1;
++SET_INT (INT_TTY);
++}
++
++static void tty_int_clr (void)
++{
++tty_con_int = 0;
++if (!tty1_int_pending ())
++    CLR_INT (INT_TTY);
++}
++
+ REG tty_reg[] = {
+     { ORDATA (BUF, tty_buf, 8) },
+     { ORDATA (IN2ND, tty_2nd, 9) },
+@@ -608,7 +635,7 @@
+             tty_2nd = 0;
+ /*          sim_cancel (&tty_unit[TTO]);              *//* cancel output */
+             }
+-        CLR_INT (INT_TTY);                              /* clear intr */
++        tty_int_clr ();                              /* clear intr */
+         break;
+ 
+     case ioSKS:                                         /* SKS */
+@@ -616,7 +643,7 @@
+             return IOBADFNC (dat);
+         if (((fnc == 000) && tty_ready) ||              /* fnc 0? skip rdy */
+             ((fnc == 001) && !tty_busy) ||              /* fnc 1? skip !busy */
+-            ((fnc == 004) && !TST_INTREQ (INT_TTY)) ||  /* fnc 4? skip !int */
++            ((fnc == 004) && !tty_con_int) ||           /* fnc 4? skip !int */
+             ((fnc == 005) && (tty_mode ||               /* fnc 5? skip !xoff */
+                 ((tty_buf & 0177) != XOFF))))           /* input & XOFF char */
+             return IOSKIP (dat);
+@@ -627,7 +654,7 @@
+             return IOBADFNC (dat);
+         if (tty_ready) {                                /* ready? */
+             tty_ready = 0;                              /* clear rdy */
+-            CLR_INT (INT_TTY);                          /* no interrupt */
++            tty_int_clr ();                          /* no interrupt */
+             return IOSKIP (dat |
+                 (tty_buf & ((fnc & 002)? 077: 0377)));
+             }
+@@ -645,7 +672,7 @@
+                 }
+             tty_ready = 0;                              /* clear ready */
+             tty_busy = 1;                               /* set busy */
+-            CLR_INT (INT_TTY);                          /* clr int */
++            tty_int_clr ();                          /* clr int */
+             sim_activate (&tty_unit[TTO], tty_unit[TTO].wait);
+             return IOSKIP (dat);
+             }
+@@ -668,7 +695,7 @@
+     tty_2nd = 0;
+     tty_busy = 0;                                       /* clr busy */
+     tty_ready = 1;                                      /* set ready */
+-    SET_INT (INT_TTY);                                  /* set int */
++    tty_int_set ();                                  /* set int */
+     return SCPE_OK;
+     }
+ if ((c = sim_poll_kbd ()) >= SCPE_KFLAG) {              /* character? */
+@@ -723,7 +750,7 @@
+ if (tty_mode == 0) {                                    /* input mode? */
+     tty_2nd = (c & 0377) | 0400;                        /* flag 2nd state */
+     tty_busy = 1;                                       /* set busy */
+-    CLR_INT (INT_TTY);                                  /* clear interrupt */
++    tty_int_clr ();                                  /* clear interrupt */
+     sim_activate_abs (uptr, tty_busy_wait);             /* sched busy period */
+     }
+ return SCPE_OK;
+@@ -740,7 +767,7 @@
+ 
+ if ((tty_ready != 0) && (tty_busy != 0)) {              /* dummy cycle? */
+     tty_busy = 0;                                       /* clr busy */
+-    SET_INT (INT_TTY);                                  /* set intr */
++    tty_int_set ();                                  /* set intr */
+     return SCPE_OK;
+     }
+ c7b = tty_buf & 0177;
+@@ -770,7 +797,7 @@
+     return r;
+ tty_busy = 0;                                           /* clr busy, set rdy */
+ tty_ready = 1;
+-SET_INT (INT_TTY);                                      /* set intr */
++tty_int_set ();                                      /* set intr */
+ return SCPE_OK;
+ }
+ 
+@@ -818,7 +845,7 @@
+ 
+ t_stat tty_reset (DEVICE *dptr)
+ {
+-CLR_INT (INT_TTY);                                      /* clear ready, enb */
++tty_int_clr ();                                      /* clear ready, enb */
+ CLR_ENB (INT_TTY);
+ tty_mode = 0;                                           /* mode = input */
+ tty_buf = 0;
+--- a/H316/h316_sys.c
++++ b/H316/h316_sys.c
+@@ -44,6 +44,7 @@
+ extern DEVICE dp_dev;
+ extern DEVICE fhd_dev;
+ extern DEVICE mt_dev;
++extern DEVICE ncc_dev, tty1_dev;                        /* NCC exhibit devices */
+ #ifdef VM_IMPTIP
+ extern DEVICE rtc_dev, wdt_dev, imp_dev;
+ extern DEVICE mi1_dev, mi2_dev, mi3_dev, mi4_dev, mi5_dev;
+@@ -78,6 +79,7 @@
+     &clk_dev,
+     &fhd_dev,
+     &dp_dev,
++    &ncc_dev, &tty1_dev,                                /* NCC exhibit devices */
+ #ifdef VM_IMPTIP
+     &wdt_dev,
+     &rtc_dev,

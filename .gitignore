@@ -1,0 +1,15 @@
+# BBN documents (PDFs and OCR text): historical, copyrighted, not
+# redistributed here.  See README for provenance.
+work/listings/
+
+# The Open SIMH working copy (upstream + arpanet-zoo patches + ours).
+# Our changes live in sim/.
+work/sim/
+
+# Logs, captures and build products
+work/run/*.out
+work/run/*.log
+work/run/*.txt
+work/conv/__pycache__/
+work/conv/capture.out
+*.pyc

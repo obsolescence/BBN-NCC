@@ -1,0 +1,46 @@
+NCC 52 image extraction report
+==============================
+listing        /home/x/Documents/x5/arpanet-zoo/ncc/work/listings/ncc52.txt
+object lines   4037
+deposited      4037 unique words
+bss lines      51 (address only, no data)
+address range  0o00060..0o27772
+duplicates     0
+ocr near-miss  0
+
+acceptance checks
+-----------------
+[PASS] spot 0o03701 = 0o000101: got 0o000101
+[PASS] spot 0o07000 = 0o022507: got 0o022507
+[PASS] spot 0o10761 = 0o001006: got 0o001006
+[PASS] spot 0o10760 = 0o177777: got 0o177777
+[PASS] word count ~4037: 4037 words
+[PASS] no duplicate addresses
+[PASS] all words fit 12K: max address 0o27772
+gaps (holes, expected at BSS): 18
+    hole 0o00061..0o00062  (2 words)
+    hole 0o00065..0o00077  (11 words)
+    hole 0o00101..0o00101  (1 words)
+    hole 0o00104..0o00114  (9 words)
+    hole 0o00127..0o00446  (208 words)
+    hole 0o00763..0o00777  (13 words)
+    hole 0o01331..0o01331  (1 words)
+    hole 0o01777..0o01777  (1 words)
+    hole 0o02777..0o02777  (1 words)
+    hole 0o03750..0o03777  (24 words)
+    hole 0o04652..0o04777  (86 words)
+    hole 0o05635..0o05777  (99 words)
+    hole 0o06770..0o06777  (8 words)
+    hole 0o07724..0o07777  (44 words)
+    hole 0o10032..0o10037  (6 words)
+    hole 0o10132..0o10137  (6 words)
+    hole 0o10773..0o23017  (5141 words)
+    hole 0o23021..0o27771  (2537 words)
+
+listing corrections (already applied to the image)
+--------------------------------------------------
+    line 2217: 0o03611 -> 0o03610  (second 03611 on the page; 03610 is the code gap and the SNZ guard puts the JST there)
+
+ocr near misses (check by hand; not deposited)
+------------------------------------------------
+    none
