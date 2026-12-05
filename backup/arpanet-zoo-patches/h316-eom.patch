@@ -1,0 +1,37 @@
+--- a/H316/h316_hi.c
++++ b/H316/h316_hi.c
+@@ -570,10 +570,12 @@
+     // Get a new UDP packet.
+     count = udp_receive(PDEVICE(line), PHIDB(line)->link, PHIDB(line)->rxdata, MAXDATA);
+     if (PHIDB(line)->convert) count = hi_convert_long_to_short(line, count);
++    if (count == 0) { PHIDB(line)->rxsize = 0;  return; }
++    if (count < 0) { PHIDB(line)->rxsize = 0;  hi_link_error(line); return; }
++    //   (The end of the last message stays flagged until a new one comes:
++    // the IMP tests it after the transfer, and a poll may come in between.)
+     PHIDB(line)->eom = FALSE;
+     PHIDB(line)->rxsize = count;
+-    if (count == 0) { return; }
+-    if (count < 0) { hi_link_error(line); return; }
+     // Make note of the host ready bit.
+     PHIDB(line)->ready = !! (PHIDB(line)->rxdata[0] & PFLG_READY);
+     // Exclude the flags from the count.
+@@ -593,6 +595,19 @@
+   for (i = 0; i < count; i ++)
+     * (pdata + i) = PHIDB(line)->rxdata[PHIDB(line)->rxnext++];
+   hi_debug_msg (line, next, count, "received");
++  //   The real interface flags the end of a message together with its last
++  // word.  If this transfer took the rest of the final UDP packet, the message
++  // ends here, not in a separate empty transfer: an IMP that has filled its
++  // eighth packet must see the end now, or it takes the message as too long.
++  //   Not so for a message of exactly 32 bits (only a leader, as the NOP of
++  // a host with 16- or 32-bit words), whose end would come with the second
++  // leader word: the IMP reads the leader in one two-word transfer and takes
++  // an end of message seen right after it for a message "less than 32 bits"
++  // (HISHRT: error in leader).  Its end comes with the next, empty transfer.
++  if (count > 0 && PHIDB(line)->rxnext >= PHIDB(line)->rxsize
++      && (PHIDB(line)->rxdata[0] & PFLG_FINAL)
++      && !(PHIDB(line)->rxsize == 3 && count == 2))
++    PHIDB(line)->eom = TRUE;
+ 
+   // Now would be a good time to worry about whether a receive is pending!
+   if (!PHIDB(line)->rxpending) {

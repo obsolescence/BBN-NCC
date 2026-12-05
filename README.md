@@ -53,6 +53,10 @@ Known limitations (details in `first-plan.md` sections 13-14):
     backup/open-simh/        fallback snapshot of the full patched Open SIMH
                              tree, in case upstream or the patch sources
                              change (see backup/README.md)
+    backup/arpanet-zoo-patches/
+                             copies of the three arpanet-zoo H316 patches
+                             needed for the build, in case that repository
+                             disappears
 
 The BBN documents used to reconstruct this (the NCC listing, TIR-90, BBN 1822)
 are not included in this repository.

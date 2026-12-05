@@ -14,6 +14,10 @@ The canonical build recipe is still the one in the top-level README —
 clone upstream, apply the patches, copy `h316_ncc.c` in.  This snapshot is
 the fallback, not the preferred source.
 
+The three arpanet-zoo H316 patches themselves are also kept, as copies, in
+`../arpanet-zoo-patches/` — in case the arpanet-zoo repository or its patch
+files ever become unavailable.
+
 What is included: all sources and data, but no `.git` history and no build
 products (`BIN/`, `*.o`).  To build from the snapshot:
 
