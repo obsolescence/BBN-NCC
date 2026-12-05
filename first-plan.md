@@ -671,3 +671,160 @@ Verified: the converter logs `101 to NCC (imp 5, anomaly 100101, free 000000,
   `CONNECTED TO IMP 0` even though the 302 carries the neighbour numbers
   (IMP 5 reports line 1 = IMP 6, line 2 = IMP 12).  The neighbour value we
   write into the 101's line word is not what the NCC's printer decodes.
+
+## 15. Why the NCC cannot be throttled (2026-12-05)
+
+Measured on the panel configuration, NCC alone (no converter, no IMPs),
+printer attached on 1026.  The host runs the H316 at full speed unless noted.
+
+    nothrottle      log header in 1.1 s, one core busy
+    15% 50% 90%     no output in 60 s; SIGTERM at PC 0o675 (INIT's clear loop)
+    5000K 500K 50K  same as the percentages
+    2000/1 10000/1  bridge ticks at 10 Hz, CPU 12-18%, but no NCC output;
+                    SIGTERM at PC 0o10170, the main loop
+    10% CPU quota   boots and prints (header and NCC TIMEOUT RESUMED)
+
+### The percentage modes do not throttle, and they stop the clock
+
+The panel bridge writes its status file from a `sim_activate_after` service
+every 100 ms.  With any of `SET THROTTLE 15%`, `50%`, `90%`, `5000K`, `500K`
+or `50K`, that file is not written once in 8 s (7.6-10 writes/s unthrottled)
+while the simulator still burns a full core.  Nothing periodic runs: not the
+bridge, not the RTC, not the remote console.  The x/t form (`2000/1`) is the
+only mode that both slows the CPU and keeps the services alive.
+
+Cause: the H316 RTC is a hand-rolled device that calls the legacy
+`sim_rtc_init` / `sim_rtc_calb(..., 0)` API without registering a SIMH timer
+unit, and schedules itself with `sim_activate_after(usec)`.  SIMH's throttle
+defers until the calibrated timer has produced `rtc->calibrations >= 3`,
+which this RTC never does, so it never reaches its throttling state; while it
+is armed the microseconds-to-instructions conversion used by every
+`sim_activate_after` returns values that leave the service never (or
+instantly) scheduled.  The CPU stays pegged because no sleeping state is ever
+entered.
+
+### The NCC is clock-driven
+
+Its timeout scan counts with TOTICK (0o2705 = -4450) and the log's timestamps
+come from the same clock, so when the RTC stops the machine runs its main
+loop and prints nothing.  That is what the x/t runs show: INIT completes, the
+program idles, the printer stays empty.  With the RTC disabled the program
+also reaches the main loop and prints nothing.
+
+### A slow host is fine; the throttle command is not
+
+`systemd-run --user --scope -p CPUQuota=10%` with `SET NOTHROTTLE` (no
+throttle command at all) boots the NCC and prints the header and
+`NCC TIMEOUT RESUMED` within a minute and a half.  The simulator only needs
+the simulated clock to keep working, not a fast CPU.
+
+### The polling comments, and one arithmetic error
+
+- `hi_tx_service` repeats the IMP's ready state "about once a second on every
+  idle link".  The counter adds the RTC quantum (32) per service against a
+  threshold of 1,000,000; at 312.5 services/s that is 100 s, not 1 s.  The
+  repeat is a hundred times too slow, which matters when a host restarts and
+  has to learn that the IMP is up.
+- `hi_poll_tx` counts the transmit-done delay down by the RTC quantum.  That
+  is consistent in simulated time, but it inherits the RTC's problems.
+- `hi_rx_service` polls every `HI_POLL_DELAY` = 1000 instructions.  That is
+  host-speed independent and not part of this failure.
+
+### Answers
+
+1. The simulator cannot be throttled here because `SET THROTTLE` (%/K/M)
+   breaks the calibrated clock that every periodic service depends on, and
+   the NCC lives on those services.  It is a clock failure, not a CPU
+   shortage.
+2. A Pi 2 is a slow host, and a slow host works: run it with `SET NOTHROTTLE`
+   and give it time.  The NCC's clock will run slower than wall time, so its
+   log timestamps drift, but it boots and prints.
+3. The pain point is the H316 RTC and its use of SIMH's calibration API, not
+   the NCC program.  Patching the NCC would fight timing that is correct for
+   a real 316.
+
+### Fix, in order of preference
+
+- Make the RTC instruction-driven: `sim_activate(uptr, uptr->wait)` with
+  `wait = RTC_INTERVAL*RTC_QUANTUM` instead of
+  `sim_activate_after(uptr, 1000000/rtc_tps)`.  Simulated time then advances
+  with instructions at any host speed, and throttling only changes wall
+  speed.
+- Do the same for `ncc_svc` (the panel bridge) and any other
+  `sim_activate_after` user in this simulator.
+- Fix the ready repeat: `status_timer` should reach about 312 quanta per
+  second, not 1,000,000.
+- Then `SET THROTTLE n/1` (or % once the calibration is sane) can be used,
+  and the Pi 2 runs with `SET NOTHROTTLE` and a clock that scales.
+
+### Still unverified
+
+- The exact value `sim_activate_after` computes under the percentage modes
+  (the services stop; whether the delay is zero, negative or huge is not
+  instrumented yet).
+- The host's instruction rate; the 1.1 s boot and the 10 % quota run put it
+  in the tens of MIPS, but it has not been measured.
+- Whether the ready-state repeat at 100 s is the only artefact of the quantum
+  units in the host interface.
+
+### The fix, implemented and tested (same day)
+
+`h316_rtc.c` now has `RTC_INSTRUCTION_DRIVEN` (default 1; set it to 0 to get
+the old calibrated scheduling back).  In that mode the RTC is a plain
+instruction-scheduled unit:
+
+- `rtc_reset` activates the unit with `sim_activate(interval*quantum)`
+  instead of registering it as a SIMH clock unit;
+- `rtc_service` reschedules with `sim_activate(interval*quantum)` instead of
+  `sim_rtc_calb` + `sim_activate_after`;
+- CLKON and the interval/quantum setters no longer touch the calibrated clock.
+
+Measured after the change:
+
+    nothrottle      log header in 2.0 s, as before
+    15%             log header in 2.0 s, CPU about 30 % (it used to be
+                    100 % and the machine never printed)
+    15% / 50% / 2000-1   bridge status file 17 / 17 / 20 updates per second
+                    (it used to be 0 for the percentage modes)
+    full chain at 15%    converter + IMP 5 + NCC + panel: the log prints
+                    (IMP 5 modem records, page header), the lamps update,
+                    the NCC process uses about 25 % of a core
+
+The bridge's `sim_activate_after(100 ms)` now runs through SIMH's legacy
+fallback path, which gives 17-20 updates per second instead of 10; harmless.
+
+The IMP configuration's comment that the NCC "has to run unthrottled" is
+obsolete: it can be throttled now.  `SET NOTHROTTLE` remains the right choice
+on a slow host (a Pi), where no throttle is needed at all.
+
+### The ready repeat, and the ITS reconnect problem
+
+Same code, different bug, and it may explain a symptom outside this project.
+`hi_tx_service` repeats the IMP's ready state on every idle link; the
+comment says "about once a second", but `status_timer += quantum` (32) per
+RTC service against a threshold of 1,000,000 means once every 100 s.
+
+The ready line is a level on the real 1822 and can only travel in datagrams
+here, so a host that restarts with an idle network has no way to learn the
+IMP is up until the repeat arrives - up to 100 s later.  That is a candidate
+for why a restarted ITS takes so long to reconnect.
+
+`patches/linux-ncp-ready.patch` supports the reading: it was written to
+accept a flag-word-only datagram and its comment says "the patched H316
+repeats it once a second".  The host side matches that intent; the IMP side
+does not deliver it.
+
+Checked against the zoo's own tree: `h316_hi.c` is byte-identical between
+`run/ext/open-simh/H316` and the NCC copy, so this is not a stale checkout -
+the 1,000,000 threshold comes from the zoo's own `patches/h316-udp.patch`,
+which added the repeat with the "about once a second" comment.  The KL10
+AN20 interface (patch 0004) calls the IMP stale after 60 s without a packet,
+so with a 100 s repeat that line would flap between ready and not-ready.
+
+Unproven link in the chain: whether ITS's MIT interface gates its first
+transmit on the IMP-ready bit (IMPR is defined and tested in kx10_imp.c but
+the path that sets it has not been traced), and how long ITS actually waits
+after a restart.  Fix, if confirmed: threshold 10,000 ticks (1e6/rtc_interval)
+or count RTC services, behind a #define; and send the ready datagram when a
+host link comes up, which makes reconnects instant regardless of the timer.
+Note: `~/Documents/x5/arpanet2/notes/READY-REPEAT-AND-ITS-RECONNECT.txt`.

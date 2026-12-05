@@ -25,9 +25,12 @@ Known limitations (details in `first-plan.md` sections 13-14):
 
 - The 1971 per-line word packing is not solved: the modem fields still print
   `CONNECTED TO IMP 0` even though the 302 carries the neighbour numbers.
-- `SET THROTTLE` stalls the NCC in its INIT loop in this simulator build, so
-  the runs are unthrottled.  The mini network in the arpanet-zoo project runs
-  throttled fine; the NCC case is an open question.
+- `SET THROTTLE` used to stall the NCC in its INIT loop in this simulator
+  build, because the RTC rescheduled itself through SIMH's calibrated clock
+  and the throttle broke that.  The RTC is now instruction-driven instead
+  (`RTC_INSTRUCTION_DRIVEN` at the top of `h316_rtc.c`, on by default; set it
+  to 0 and rebuild for the old behaviour).  With it on, `SET THROTTLE 15%`
+  boots in two seconds and the NCC prints; see `first-plan.md` section 15.
 - The 3050 sends no 301 for a modem line going up or down.  Line state comes
   from the 302, and the 303 status message supplies the anomaly word.
 
@@ -72,6 +75,7 @@ simulator.  The base is Open SIMH with the arpanet-zoo H316 patches:
     patch -p1 < .../arpanet-zoo/patches/h316-eom.patch
     patch -p1 < .../arpanet-zoo/patches/h316-status.patch
     patch -p1 < BBN-NCC/sim/ncc-h316.patch
+    patch -p1 < BBN-NCC/sim/h316-rtc.patch
     cp BBN-NCC/sim/h316_ncc.c H316/
     make h316
 
@@ -82,6 +86,7 @@ If the upstream tree or the patches are no longer available in the form used
 here, build from the fallback snapshot instead:
 
     cd backup/open-simh
+    patch -p1 < ../../sim/h316-rtc.patch
     make h316
 
 ## Running
