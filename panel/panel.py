@@ -430,6 +430,7 @@ class Panel:
         self.relayout()
         self.redraw()
         self.pump()
+        self.root.after(250, self._apply_fullscreen)
 
     # ------------------------------------------------------------ plumbing
 
@@ -534,14 +535,20 @@ class Panel:
 
     # ---------------------------------------------------------- interaction
 
-    def toggle_fullscreen(self, _event=None):
-        self.fullscreen = not self.fullscreen
+    def _apply_fullscreen(self):
+        """Set (or clear) fullscreen.  Called again shortly after the window
+        is mapped: on labwc/Xwayland the request made before mapping is
+        dropped, and the panel then sits in a small decorated window."""
         self.root.attributes("-fullscreen", self.fullscreen)
         if not self.fullscreen:
             sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
             bw, bh = self.base_size
             w, h = min(bw, int(sw * 0.9)), min(bh, int(sh * 0.9))
             self.root.geometry("%dx%d+%d+%d" % (w, h, (sw - w) // 2, (sh - h) // 2))
+
+    def toggle_fullscreen(self, _event=None):
+        self.fullscreen = not self.fullscreen
+        self._apply_fullscreen()
         return "break"
 
     def toggle(self, i):
