@@ -84,8 +84,7 @@ def config_text(imp, site, k_lines, base, code, ncc_host):
     o.append("do %s/impconfig.simh" % code)
     o.append("set imp num=%s" % imp)
     o.append("do %s/impcode.simh" % code)
-    # impconfig enables mi1 and hi1; the demo decides both.
-    o.append("set hi1 disabled")
+    # impconfig enables mi1 and hi1; the demo decides the modem lines.
     for k in range(1, 6):
         o.append("set mi%d disabled" % k)
     nhosts = 1 if imp == 5 and ncc_host else 0
@@ -104,7 +103,7 @@ def config_text(imp, site, k_lines, base, code, ncc_host):
         o.append("; host 0: the NCC, through the converter")
         o.append("set hi1 enabled")
         o.append("set hi1 noconvert")
-        o.append("attach -u hi1 %s" % ncc_host)
+        o.append("attach hi1 %s" % ncc_host)
     o.append("set throttle 1000/1")
     o.append("go")
     return "\n".join(o) + "\n"
