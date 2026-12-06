@@ -43,6 +43,7 @@ extern int32 PC;                                        /* for debug messages */
 extern int32 AR;                                        /* A register, for the panel */
 extern int32 dev_int, dev_enb;                          /* interrupt state */
 extern uint32 rtc_ticks;                                /* RTC services so far */
+extern uint16 M[MAXMEMSIZE];                            /* memory, for probes */
 extern uint16 dev_ext_enb, dev_ext_int;                 /* extended interrupts */
 
 /* ---------------- panel: switches, lamps, alarm ---------------- */
