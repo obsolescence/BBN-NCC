@@ -381,6 +381,12 @@ class Panel:
         self.lamps = 0
         self.alarm = 0
         self.reg_a = 0
+        # Seconds after the first status data before the panel presses CLEAR
+        # once (0 disables it).
+        try:
+            self.clear_delay = float(os.environ.get("NCC_PANEL_AUTOCLEAR", "4"))
+        except ValueError:
+            self.clear_delay = 4.0
         self._clear_at = None
         self._clear_done = False
         self.sw_state = [False] * 16
@@ -519,8 +525,8 @@ class Panel:
         # lamp flashes; a real operator presses CLEAR to acknowledge.  Do it
         # once, a few seconds after the panel has data, so the dead lamps
         # stay dark and only later changes blink.
-        if self.panel_ok and self._clear_at is None:
-            self._clear_at = time.time() + 4.0
+        if self.panel_ok and self._clear_at is None and self.clear_delay > 0:
+            self._clear_at = time.time() + self.clear_delay
         if (self._clear_at is not None and not self._clear_done
                 and time.time() >= self._clear_at):
             self._clear_done = True
