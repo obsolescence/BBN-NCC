@@ -94,6 +94,7 @@ extern int32 stop_inst;                 // needed by IOBADFNC()
 // Forward declarations ...
 int32  rtc_io      (int32 inst, int32 fnc, int32 dat, int32 dev);
 t_stat rtc_service (UNIT *uptr);
+uint32 rtc_ticks = 0;                    /* panel diagnostic counter */
 t_stat rtc_reset   (DEVICE *dptr);
 int32  wdt_io      (int32 inst, int32 fnc, int32 dat, int32 dev);
 t_stat wdt_service (UNIT *uptr);
@@ -245,6 +246,7 @@ int32 rtc_io (int32 inst, int32 fnc, int32 dat, int32 dev)
 // RTC unit service ...
 t_stat rtc_service (UNIT *uptr)
 {
+rtc_ticks++;
   //   Add the current quantum to the clock register and, if the clock register
   // has overflowed, request an interrupt.  The real hardware interrupts when
   // there is a carry out of the low byte (in other words, every 256 clocks).
