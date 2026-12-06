@@ -180,8 +180,8 @@ def main():
               % (n, i.get("site", ""), len(lines_of(n, lines))))
 
     if not args.no_ncc:
-        procs.append(spawn([sys.executable, os.path.join(ROOT, "work", "conv", "converter.py"),
-                            "--quiet"], ROOT, os.path.join(args.logdir, "conv.log")))
+        procs.append(spawn([sys.executable, os.path.join(ROOT, "work", "conv", "converter.py")],
+                           ROOT, os.path.join(args.logdir, "conv.log")))
         procs.append(spawn([args.binary, args.ncc_ini], os.path.join(ROOT, "work", "run"),
                            os.path.join(args.logdir, "ncc.log")))
         print("  converter and NCC 52 started")
