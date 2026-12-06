@@ -268,7 +268,9 @@ def wait_for_line(log, good, bad, timeout):
 def acquire_lock(logdir):
     os.makedirs(logdir, exist_ok=True)
     path = os.path.join(logdir, "demo.lock")
-    f = open(path, "w")
+    # "a+" and not "w": a second copy must not truncate the pid of the demo
+    # that is already running (it needs it back for --stop).
+    f = open(path, "a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -276,6 +278,8 @@ def acquire_lock(logdir):
         other = f.read().strip() or "?"
         raise SystemExit("a demo is already running (pid %s); "
                          "use demo.py --stop first" % other)
+    f.seek(0)
+    f.truncate()
     f.write("%d\n" % os.getpid())
     f.flush()
     return f
@@ -286,8 +290,11 @@ def do_stop(logdir):
     try:
         with open(path) as f:
             pid = int(f.read().strip())
-    except (OSError, ValueError):
+    except OSError:
         print("no demo running (no %s)" % path)
+        return 0
+    except ValueError:
+        print("no demo running (%s holds no pid)" % path)
         return 0
     try:
         os.kill(pid, 0)
