@@ -171,10 +171,11 @@ t_stat ncc_svc (UNIT *uptr)
            REGISTER A does on the real machine.  One integer at 10 Hz
            costs nothing next to the emulated CPU. */
         fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n"
-                 "SCANS %u\nLAMPW %u\n",
+                 "SCANS %u\nLAMPW %u\nPC %06o\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
                  (int) ncc_alarm, (unsigned int) (AR & 0177777),
-                 (unsigned int) ncc_scans, (unsigned int) ncc_lampw);
+                 (unsigned int) ncc_scans, (unsigned int) ncc_lampw,
+                 (unsigned int) (PC & 0177777));
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }
