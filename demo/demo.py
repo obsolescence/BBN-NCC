@@ -186,7 +186,28 @@ def main():
                            ROOT, os.path.join(args.logdir, "conv.log")))
         procs.append(spawn([args.binary, args.ncc_ini], os.path.join(ROOT, "work", "run"),
                            os.path.join(args.logdir, "ncc.log")))
-        print("  converter and NCC 52 started")
+        # The NCC must always have a tty1 line attached: without one its
+        # program blocks on the first printer write and never services the
+        # host interface, so IMP 5 never reports and the lamps stay dark.
+        # The reader keeps a line open and records the ARPA NETWORK LOG.
+        reader = ("import socket,sys,time\n"
+                  "p=sys.argv[1]\n"
+                  "for i in range(150):\n"
+                  "    try:\n"
+                  "        s=socket.create_connection(('127.0.0.1',1026),timeout=1); break\n"
+                  "    except OSError: time.sleep(0.2)\n"
+                  "else: sys.exit(1)\n"
+                  "s.settimeout(1)\n"
+                  "f=open(p,'wb')\n"
+                  "while True:\n"
+                  "    try: d=s.recv(4096)\n"
+                  "    except socket.timeout: continue\n"
+                  "    if not d: break\n"
+                  "    f.write(d); f.flush()\n")
+        procs.append(spawn([sys.executable, "-c", reader,
+                            os.path.join(args.logdir, "printer.log")],
+                           args.logdir, os.path.join(args.logdir, "reader.log")))
+        print("  converter, NCC 52 and the printer reader started")
         if args.panel:
             env = dict(os.environ)
             procs.append(spawn([sys.executable, os.path.join(ROOT, "panel", "panel.py")],
