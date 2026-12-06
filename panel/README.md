@@ -49,7 +49,9 @@ while its contents stayed at the old size).
   Normally the lamps are IMP 1-32, named on white paper labels beside them
   (UCLA, SRI, ... from the old arpanet/mini topology); switches 3 and 4 page
   them to the minus/plus directions of the lines, and switch 2 is the lamp
-  test.
+  test.  The program writes each 16-lamp word most-significant bit first
+  (IMP 1 = bit 15); the panel mirrors each half when it reads the status
+  file, so lamp n is IMP n.  Measured: IMP 5 lights bit 11.
 - 16 switches: live.  Active low, up = bit clear, all off = 177777.  The map
   is in the source: switches 1-5 are CLEAR, LTEST, LINEM, LINEP, BUZZ; 6-8 are
   FREZT, FRZP, FRZP1; 9-15 spare; 16 is BANK.

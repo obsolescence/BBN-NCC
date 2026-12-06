@@ -25,6 +25,12 @@ Lamp and switch maps, from the NCC 52 program (see first-plan.md section 14):
   in four columns of eight, lamp n = IMP n.  The names beside the lamps are
   the ARPANET node names for IMP 1-32 (old arpanet/mini topology).
 
+  NCC 52 writes each lamp word most-significant bit first: IMP 1 is bit 15
+  of the first word and IMP 16 is bit 0 (SET1/SET0 build their masks from
+  the sign bit down).  read_status() therefore mirrors each 16-bit half, so
+  lamp n is IMP n here as well.  Measured on the emulator: IMP 5 lights bit
+  11 of the word, IMP 6 lights bit 10.
+
   Switches, active low (up = bit clear, all off = 177777):
       1 SCLEAR   2 SLTEST   3 SLINEM   4 SLINEP   5 SBUZZ
       6 SFREZT   7 SFRZP    8 SFRZP1   9-15 spare
@@ -95,6 +101,20 @@ NODE_NAMES = [
     "USC-ISI", "USC", "GWC", "DOCB", "SDAC", "BELVOIR", "ARPA",
     "ABERDEEN", "BBN2", "CCA", "XEROX",
 ]
+
+
+def mirror16(v):
+    """Reverse the 16 lamp bits of one lamp word.
+
+    NCC 52 numbers the lamps from the sign bit down (see the map above), so
+    the register arrives with IMP 1 at bit 15.  The panel draws lamp n from
+    bit n-1; mirroring each half keeps lamp n = IMP n.
+    """
+    out = 0
+    for b in range(16):
+        if v & (1 << b):
+            out |= 1 << (15 - b)
+    return out
 
 
 def pick_fonts(root):
@@ -305,7 +325,9 @@ class Net(threading.Thread):
                 continue
             try:
                 if parts[0] == "LAMPS":
-                    lamps = int(parts[1], 8)
+                    word = int(parts[1], 8)
+                    lamps = (mirror16(word & 0xFFFF) |
+                             (mirror16((word >> 16) & 0xFFFF) << 16))
                 elif parts[0] == "SW":
                     sw = int(parts[1], 8)
                 elif parts[0] == "ALARM":
