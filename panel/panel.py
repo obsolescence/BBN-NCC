@@ -492,8 +492,8 @@ class Panel:
                 kind = msg[0]
                 if kind == "state":
                     _, lamps, sw, alarm, reg_a = msg
-                    changed = (lamps != self.lamps or alarm != self.alarm
-                               or reg_a != self.reg_a)
+                    changed = (lamps != self.lamps or alarm != self.alarm)
+                    a_changed = reg_a != self.reg_a
                     self.lamps = lamps
                     self.alarm = alarm
                     self.reg_a = reg_a
@@ -502,6 +502,8 @@ class Panel:
                         self.last_bell = time.time()
                     if changed:
                         self.redraw()
+                    elif a_changed:
+                        self.update_areg()
                 elif kind == "print":
                     self.insert_print(msg[1])
                 elif kind == "status":
@@ -545,6 +547,16 @@ class Panel:
             self.relayout()
 
         self.root.after(50, self.pump)
+
+    def update_areg(self):
+        """Recolour the 316 data buttons for the A register.
+
+        A whole-canvas redraw at 10 Hz cost about half a Zero 2 core; sixteen
+        itemconfigure calls cost almost nothing."""
+        on, off = LAMP_ON, BTN
+        for i in range(16):
+            self.canvas.itemconfigure("areg%d" % i,
+                                      fill=on if (self.reg_a >> (15 - i)) & 1 else off)
 
     def insert_print(self, text):
         t = self.text
@@ -757,7 +769,8 @@ class Panel:
             lit = bool((self.reg_a >> (15 - i)) & 1)
             c.create_rectangle(cx - bw / n * 0.34, by - bh / 2,
                                cx + bw / n * 0.34, by + bh / 2,
-                               fill=LAMP_ON if lit else BTN, outline=EDGE)
+                               fill=LAMP_ON if lit else BTN, outline=EDGE,
+                               tags=("areg%d" % i,))
             c.create_text(cx, by, text=str(i + 1), fill=BTN_TXT,
                           font=(self.ui, hfs))
         c.create_rectangle(x + w * 0.865, by - bh / 2, x + w * 0.965, by + bh / 2,
