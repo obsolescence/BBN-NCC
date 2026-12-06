@@ -83,11 +83,10 @@ The resulting binary is `BIN/h316`.  Both new devices (NCC and TTY1) are
 disabled by default, so a stock H316 configuration is unaffected.
 
 If the upstream tree or the patches are no longer available in the form used
-here, build from the fallback snapshot instead:
+here, build from the fallback snapshot instead.  It already carries the three
+zoo patches, the NCC devices and the RTC fix, so nothing needs applying:
 
     cd backup/open-simh
-    patch -p1 < ../../sim/h316-rtc.patch
-    cp ../../sim/h316_ncc.c H316/
     make h316
 
 ## Running

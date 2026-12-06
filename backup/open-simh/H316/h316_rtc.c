@@ -67,6 +67,15 @@
 #include "h316_defs.h"                  // H316 emulator definitions
 #include "h316_imp.h"                   // ARPAnet IMP/TIP definitions
 
+/* 1 = the RTC schedules itself in instructions (sim_activate) instead of
+   microseconds (sim_activate_after, which SIMH converts through its
+   calibrated clock).  The calibrated path stops working when SET THROTTLE is
+   armed: every periodic service freezes, and the NCC -- which lives on the
+   clock -- never prints.  Set to 0 to restore the old behaviour. */
+#ifndef RTC_INSTRUCTION_DRIVEN
+#define RTC_INSTRUCTION_DRIVEN 1
+#endif
+
 // Locals ...
 uint32 rtc_interval = RTC_INTERVAL;     // RTC tick interval (in microseconds)
 uint32 rtc_quantum  = RTC_QUANTUM;      // RTC update interval (in ticks)
@@ -210,7 +219,11 @@ int32 rtc_io (int32 inst, int32 fnc, int32 dat, int32 dev)
         // CLKON - turn the RTC on ...
         rtc_enabled = 1;  CLR_RTC_IRQ();
         if (sim_is_active(&rtc_unit) == 0)
+#if RTC_INSTRUCTION_DRIVEN
+          sim_activate (&rtc_unit, rtc_interval * rtc_quantum);
+#else
           sim_activate (&rtc_unit, sim_rtc_init (rtc_unit.wait));
+#endif
         sim_debug(IMP_DBG_IOT, &rtc_dev, "enabled (PC=%06o)\n", PC-1);
         return dat;
       }
@@ -246,8 +259,14 @@ t_stat rtc_service (UNIT *uptr)
   }
   mi_tx_service(rtc_quantum);
   hi_tx_service(rtc_quantum);
+#if RTC_INSTRUCTION_DRIVEN
+  /* One interval per service, counted in instructions: the simulated clock
+     then advances with the program, at any host speed. */
+  sim_activate (uptr, rtc_interval * rtc_quantum);
+#else
   uptr->wait = sim_rtc_calb (rtc_tps);                  /* recalibrate */
   sim_activate_after (uptr, 1000000/rtc_tps);           /* reactivate unit */
+#endif
   return SCPE_OK;
 }
 
@@ -298,7 +317,13 @@ t_stat rtc_reset (DEVICE *dptr)
   rtc_enabled = 1;  rtc_count = 0;
   CLR_RTC_IRQ();  CLR_RTC_IEN();
   sim_cancel (&rtc_unit);
+#if RTC_INSTRUCTION_DRIVEN
+  /* A plain instruction-scheduled unit, not a calibrated clock unit. */
+  if (!(dptr->flags & DEV_DIS))
+    sim_activate (&rtc_unit, rtc_interval * rtc_quantum);
+#else
   sim_register_clock_unit ((dptr->flags & DEV_DIS) ? NULL : &rtc_unit);
+#endif
   return SCPE_OK;
 }
 
@@ -328,7 +353,9 @@ t_stat rtc_set_interval (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
   newtps = 1000000UL / (newint * rtc_quantum);
   if ((newtps == 0) || (newtps >= 100000)) return SCPE_ARG;
   rtc_interval = newint;  rtc_tps = newtps;
+#if !RTC_INSTRUCTION_DRIVEN
   uptr->wait = sim_rtc_calb (rtc_tps);
+#endif
   return SCPE_OK;
 }
 
@@ -349,7 +376,9 @@ t_stat rtc_set_quantum (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
   newtps = 1000000UL / (rtc_interval * newquant);
   if ((newtps == 0) || (newtps >= 100000)) return SCPE_ARG;
   rtc_quantum = newquant;  rtc_tps = newtps;
+#if !RTC_INSTRUCTION_DRIVEN
   uptr->wait = sim_rtc_calb (rtc_tps);
+#endif
   return SCPE_OK;
 }
 
