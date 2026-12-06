@@ -95,6 +95,8 @@ extern int32 stop_inst;                 // needed by IOBADFNC()
 int32  rtc_io      (int32 inst, int32 fnc, int32 dat, int32 dev);
 t_stat rtc_service (UNIT *uptr);
 uint32 rtc_ticks = 0;                    /* panel diagnostic counter */
+uint32 rtc_irqs = 0;                     /* interrupt requests raised */
+uint16 rtc_last_count = 0;               /* clock register, for the panel */
 t_stat rtc_reset   (DEVICE *dptr);
 int32  wdt_io      (int32 inst, int32 fnc, int32 dat, int32 dev);
 t_stat wdt_service (UNIT *uptr);
@@ -257,8 +259,10 @@ rtc_ticks++;
   rtc_count = (rtc_count + rtc_quantum) & DMASK;
   if (HIBYTE(rtc_count) != rtc_high) {
     sim_debug(IMP_DBG_IOT, &rtc_dev, "interrupt request\n");
+    rtc_irqs++;
     SET_RTC_IRQ();
   }
+  rtc_last_count = rtc_count & DMASK;
   mi_tx_service(rtc_quantum);
   hi_tx_service(rtc_quantum);
 #if RTC_INSTRUCTION_DRIVEN

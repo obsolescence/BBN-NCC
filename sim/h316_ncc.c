@@ -42,7 +42,8 @@
 extern int32 PC;                                        /* for debug messages */
 extern int32 AR;                                        /* A register, for the panel */
 extern int32 dev_int, dev_enb;                          /* interrupt state */
-extern uint32 rtc_ticks;                                /* RTC services so far */
+extern uint32 rtc_ticks, rtc_irqs;                      /* RTC services, requests */
+extern uint16 rtc_last_count;                           /* RTC clock register */
 extern uint16 M[MAXMEMSIZE];                            /* memory, for probes */
 extern uint16 dev_ext_enb, dev_ext_int;                 /* extended interrupts */
 
@@ -176,7 +177,8 @@ t_stat ncc_svc (UNIT *uptr)
         fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n"
                  "SCANS %u\nLAMPW %u\nPC %06o\nRTC %u\nENB %o\n"
                  "XENB %o\nXINT %o\n"
-                 "M1707 %06o\nM0503 %06o\nM0470 %06o\nM2705 %06o\nM0127 %06o\n",
+                 "M1707 %06o\nM0503 %06o\nM0470 %06o\nM2705 %06o\nM0127 %06o\n"
+                 "RTCI %u\nRCNT %06o\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
                  (int) ncc_alarm, (unsigned int) (AR & 0177777),
                  (unsigned int) ncc_scans, (unsigned int) ncc_lampw,
@@ -185,7 +187,8 @@ t_stat ncc_svc (UNIT *uptr)
                  (unsigned int) dev_ext_enb, (unsigned int) dev_ext_int,
                  (unsigned int) M[01707], (unsigned int) M[00503],
                  (unsigned int) M[00470], (unsigned int) M[02705],
-                 (unsigned int) M[00127]);
+                 (unsigned int) M[00127], (unsigned int) rtc_irqs,
+                 (unsigned int) rtc_last_count);
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }
