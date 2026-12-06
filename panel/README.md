@@ -118,3 +118,16 @@ labels and keeps Teletype33 for the printer.
   machine.  The device publishes A in the status file once per 100 ms; the
   panel recolours the sixteen button rectangles in place, so a live A costs
   almost no CPU (a full canvas redraw cost half a Zero 2 core).
+
+## Switches and the bank
+
+All sixteen switches are clickable.  A pressed switch clears its own bit in
+the switch register (active low): CLEAR = 177776, LTEST = 177775, FREZT =
+157777, BANK = 167777.  The periodic CLEAR pulse rewrites the register from
+the same helper, so it never undoes a switch the operator has set.
+
+Switch 16 (BANK) is panel-local on bit 12 and shifts the display to the upper
+bank: lamps 33-64, for which NCC 52 has no data, so they stay dark, and the
+node labels become the 1973 map's sites for those IMP numbers in red
+(FNWC, LBL, UCSD, HAWAII, RML, NORSAR, LONDON, TYMSHARE, MIT-44, RCC; the rest
+of 33-64 are blank).
