@@ -60,6 +60,8 @@ extern int32 dev_int, dev_enb;                          /* interrupt state */
 #define DBG_IOT     0x0001
 
 static uint16 ncc_sw = 0177777;         /* switches, active low, all off */
+static uint32 ncc_scans = 0;            /* INA 030 fn0: the 25 ms scan ran */
+static uint32 ncc_lampw = 0;            /* OTA 030/031: lamps were refreshed */
 static uint32 ncc_lamps = 0;            /* bit 0-15 = 030, bit 16-31 = 031 */
 static int32  ncc_alarm = 0;
 
@@ -104,8 +106,10 @@ int32 ncc_io (int32 inst, int32 fnc, int32 dat, int32 dev)
     switch (inst) {
 
     case ioINA:                                         /* read switches */
-        if (fnc == 0)
+        if (fnc == 0) {
+            ncc_scans++;
             return IOSKIP (ncc_sw);
+            }
         break;
 
     case ioOTA:                                         /* lamps: write and skip */
@@ -113,6 +117,7 @@ int32 ncc_io (int32 inst, int32 fnc, int32 dat, int32 dev)
             if (dev == NCC)
                 ncc_lamps = (ncc_lamps & 0xFFFF0000u) | (dat & 0177777);
             else ncc_lamps = (ncc_lamps & 0177777) | ((uint32)(dat & 0177777) << 16);
+            ncc_lampw++;
             sim_debug (DBG_IOT, &ncc_dev, "lamps = %011o (PC=%06o)\n",
                        ncc_lamps, PC - 1);
             return IOSKIP (dat);                        /* NCCLT1/2 are OTA + JMP .-1 */
@@ -165,9 +170,11 @@ t_stat ncc_svc (UNIT *uptr)
            illuminated data buttons show the A register, as pressing
            REGISTER A does on the real machine.  One integer at 10 Hz
            costs nothing next to the emulated CPU. */
-        fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n",
+        fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n"
+                 "SCANS %u\nLAMPW %u\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
-                 (int) ncc_alarm, (unsigned int) (AR & 0177777));
+                 (int) ncc_alarm, (unsigned int) (AR & 0177777),
+                 (unsigned int) ncc_scans, (unsigned int) ncc_lampw);
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }

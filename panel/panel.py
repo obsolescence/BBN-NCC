@@ -82,6 +82,7 @@ BTN_TXT = "#2A1810"
 PAPER = "#F3E9C8"                   # slightly yellowed paper
 INK = "#1A1206"                     # printer ink
 LABLPAPER = "#F7F3E6"               # white label paper for node names
+RED = "#B0201A"                     # bank 2 labels (no data in NCC 52)
 
 SWITCHES = [
     ("CLEAR", 0), ("LTEST", 1), ("LINEM", 2), ("LINEP", 3),
@@ -96,6 +97,13 @@ H316_LEGENDS = ["T1", "T2", "T3", "T4", "F", "I", "A", "C",
 
 # IMP number -> node name, from the old arpanet/mini topology (input.txt).
 # IMP 1-32 are the 32 lamps; 15 and 21 were not used.
+# Bank 2 (IMPs 33-64) is the panel's level shift: NCC 52 has no data for it, so
+# its lamps stay dark, but the labels name the sites the 1973 map knows.
+NODE_NAMES2 = [
+    "FNWC", "LBL", "UCSD", "HAWAII", "RML", "", "", "", "NORSAR", "LONDON",
+    "TYMSHARE", "MIT-44", "", "", "", "", "RCC", "",
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+]
 NODE_NAMES = [
     "UCLA", "SRI", "UCSB", "UTAH", "BBN", "MIT", "RAND", "SDC",
     "HARVARD", "LINCOLN", "STANFORD", "ILLINOIS", "CASE", "CARNEGIE", "",
@@ -594,10 +602,11 @@ class Panel:
         return "break"
 
     def switch_word(self):
-        word = 0xFFFF                   # active low: all switches up
-        for j, on in enumerate(self.sw_state):
-            if on:
-                word &= ~(1 << j)
+        """The switch register, active low: a pressed switch clears its bit."""
+        word = 0xFFFF
+        for j, (_label, bit) in enumerate(SWITCHES):
+            if self.sw_state[j]:
+                word &= ~(1 << bit)
         return word
 
     def pulse_clear(self):
@@ -609,11 +618,7 @@ class Panel:
         self.sw_state[i] = not self.sw_state[i]
         if i == BANK_SWITCH:
             self.bank = self.sw_state[i]
-        word = 0xFFFF
-        for j, (_label, bit) in enumerate(SWITCHES):
-            if self.sw_state[j]:
-                word &= ~(1 << bit)
-        self.net.set_sw(word)
+        self.net.set_sw(self.switch_word())
         self.redraw()
 
     # ------------------------------------------------------------- drawing
@@ -697,14 +702,15 @@ class Panel:
                 c.create_oval(lx - r * 0.5, cy - r * 0.55,
                               lx - r * 0.1, cy - r * 0.15,
                               fill="#FFF4C2", outline="")
-            name = NODE_NAMES[i]
+            name = NODE_NAMES2[i] if self.bank else NODE_NAMES[i]
             if name:
                 tx = lx + r + cell_w * 0.05
                 c.create_rectangle(tx - 2, cy - lbl_h / 2,
                                    tx + lbl_w, cy + lbl_h / 2,
                                    fill=LABLPAPER, outline="#C9B98F")
                 c.create_text(tx + (lbl_w - 2) / 2, cy, text=name,
-                              anchor="center", fill=INK, font=lbl_font)
+                              anchor="center", fill=RED if self.bank else INK,
+                              font=lbl_font)
 
         # 16 switches, two rows of eight.
         sx0, sy0 = x + w * 0.04, y + h * 0.565
