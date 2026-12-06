@@ -44,7 +44,9 @@ machine; its controls are not wired to the simulator.
 Fonts: the instrument labels use Swiss 721 (bundled in fonts/ as
 "Swiss 721 Bold BT.ttf"); the printer pane uses Teletype33 when installed,
 falling back to a monospace face.  Run with the system python (/usr/bin/
-python3): its Tk has Xft and can see these fonts.  Keys: Escape quits.
+python3): its Tk has Xft and can see these fonts.  Keys: Escape quits; F11
+toggles fullscreen.  The panel starts fullscreen (it is an exhibit piece);
+NCC_PANEL_FULLSCREEN=0 starts it as a window on the desktop.
 """
 
 import os
@@ -360,13 +362,18 @@ class Panel:
             bw, bh = (int(v) for v in size.lower().split("x"))
         except ValueError:
             bw, bh = 2048, 1152
-        if os.environ.get("NCC_PANEL_FULLSCREEN", "") not in ("", "0"):
-            root.attributes("-fullscreen", True)
-        else:
+        self.base_size = (bw, bh)
+        # Fullscreen by default: this is an exhibit panel.  NCC_PANEL_FULLSCREEN=0
+        # starts windowed (handy when working on it at a desktop), and F11
+        # toggles either way at any time.
+        self.fullscreen = os.environ.get("NCC_PANEL_FULLSCREEN", "1") not in ("", "0")
+        root.attributes("-fullscreen", self.fullscreen)
+        if not self.fullscreen:
             root.geometry("%dx%d+0+0" % (bw, bh))
         root.minsize(640, 360)
         root.configure(bg="#000000")        # letterbox bars
         root.bind("<Escape>", lambda e: root.destroy())
+        root.bind("<F11>", self.toggle_fullscreen)
 
         self.lamps = 0
         self.alarm = 0
@@ -526,6 +533,16 @@ class Panel:
         t.configure(state="disabled")
 
     # ---------------------------------------------------------- interaction
+
+    def toggle_fullscreen(self, _event=None):
+        self.fullscreen = not self.fullscreen
+        self.root.attributes("-fullscreen", self.fullscreen)
+        if not self.fullscreen:
+            sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            bw, bh = self.base_size
+            w, h = min(bw, int(sw * 0.9)), min(bh, int(sh * 0.9))
+            self.root.geometry("%dx%d+%d+%d" % (w, h, (sw - w) // 2, (sh - h) // 2))
+        return "break"
 
     def toggle(self, i):
         self.sw_state[i] = not self.sw_state[i]
