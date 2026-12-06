@@ -57,7 +57,48 @@ CPU the whole set costs every `--monitor` seconds, which is how the ceiling of
 a given machine is measured: a machine that cannot keep up shows a load above
 its core count, and the simulated time in the NCC's log falls behind the wall.
 
-`Ctrl-C` stops everything that was started.
+`Ctrl-C` or `demo.py --stop` stops everything that was started.
+
+### A demo has to restart every time
+
+Four things make a restart work, because a demo that comes up with dark lamps
+is worse than a demo that refuses to start:
+
+- Every child is started with `PR_SET_PDEATHSIG`: if the launcher is killed
+  (a lost ssh, a closed terminal, `kill -9`), the simulators die with it
+  instead of sitting on the ports.
+- A lock file in `--logdir` refuses a second copy of the demo
+  (`a demo is already running (pid N); use demo.py --stop first`).
+- Before anything starts, every port the run needs (1025, 1026, the four
+  host-interface ports and each modem port) is checked.  A leftover from an
+  earlier run of this project is killed; a foreign program is reported by pid
+  and command line and the start is abandoned.
+- The NCC's printer listener is confirmed (`Listening on port 1026`) before
+  the demo counts as started.  An NCC that cannot open 1026 keeps running and
+  looks alive, but it never services its host interface, so IMP 5 never
+  reports and the lamps stay dark.
+
+Stopping goes clients first (panel, reader), then the NCC, the converter and
+the IMPs, so the NCC's sockets close from the far end and no TIME_WAIT is
+left on the server side.
+
+### The printer port and `attach -u`
+
+SIMH only sets `SO_REUSEADDR` on a listening socket when the attach command
+carries the `-u` switch (`sim_master_sock` in `sim_sock.h` checks
+`sim_switches & SWMASK('U')`).  The configs therefore say
+
+    attach -u tty1 1026
+
+Without it, a viewer killed a moment earlier leaves a connection in
+TIME_WAIT on the server side, and the next NCC fails with `Address already in
+use` — no printer, no lamps.  With it, the NCC can be restarted seconds after
+the panel was killed.  (A live process on the port still wins; that is what
+the preflight is for.)
+
+The NCC also needs a tty1 line attached from the start: without a viewer its
+program blocks on the first printer write.  `demo.py` always keeps a reader
+connected and records the ARPANET log to `<logdir>/printer.log`.
 
 ## Which machine carries 42 IMPs?
 

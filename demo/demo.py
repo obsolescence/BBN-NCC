@@ -200,7 +200,8 @@ def socket_owners():
 def cmdline(pid):
     try:
         with open("/proc/%d/cmdline" % pid, "rb") as f:
-            return f.read().replace(b"\0", b" ").decode("latin-1").strip()
+            text = f.read().replace(b"\0", b" ").decode("latin-1")
+        return " ".join(text.split())
     except OSError:
         return ""
 
