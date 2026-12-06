@@ -223,12 +223,12 @@ def main():
         used = sum(max(0.0, now[pid] - last[pid]) for pid in now if now[pid] is not None)
         alive = sum(1 for p in procs if p.poll() is None)
         try:
-            load = open("/proc/loadavg").read().split()[0]
+            loadavg = open("/proc/loadavg").read().split()[0]
         except OSError:
-            load = "?"
+            loadavg = "?"
         print("%5ds  %d/%d alive  CPU %.0f%% of one core (%.1f cores)  load %s"
               % (time.time() - start, alive, len(procs), 100.0 * used / dt,
-                 used / dt, load))
+                 used / dt, loadavg))
         last = now
 
 
