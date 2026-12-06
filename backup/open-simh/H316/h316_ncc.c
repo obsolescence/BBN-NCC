@@ -222,7 +222,7 @@ t_stat ncc_show_sw (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
 /* ---------------- TTY1: output-only log printer ---------------- */
 
 #define TTY1        010
-#define TTY1_OUT_WAIT 50                                /* printing delay, instrs */
+#define TTY1_OUT_WAIT 1000                              /* printing delay, instrs */
 
 static TMLN tty1_ldsc[4] = { { 0 }, { 0 }, { 0 }, { 0 } };
 static TMXR tty1_desc = { 4, 0, 0, tty1_ldsc };
