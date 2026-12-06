@@ -174,13 +174,17 @@ t_stat ncc_svc (UNIT *uptr)
            costs nothing next to the emulated CPU. */
         fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n"
                  "SCANS %u\nLAMPW %u\nPC %06o\nRTC %u\nENB %o\n"
-                 "XENB %o\nXINT %o\n",
+                 "XENB %o\nXINT %o\n"
+                 "M1707 %06o\nM0503 %06o\nM0470 %06o\nM2705 %06o\nM0127 %06o\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
                  (int) ncc_alarm, (unsigned int) (AR & 0177777),
                  (unsigned int) ncc_scans, (unsigned int) ncc_lampw,
                  (unsigned int) (PC & 0177777),
                  (unsigned int) rtc_ticks, (unsigned int) (dev_enb & 0177777),
-                 (unsigned int) dev_ext_enb, (unsigned int) dev_ext_int);
+                 (unsigned int) dev_ext_enb, (unsigned int) dev_ext_int,
+                 (unsigned int) M[01707], (unsigned int) M[00503],
+                 (unsigned int) M[00470], (unsigned int) M[02705],
+                 (unsigned int) M[00127]);
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }
