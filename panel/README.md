@@ -101,3 +101,20 @@ labels and keeps Teletype33 for the printer.
     panel.py                 the whole program
     fonts/                   optional local font copies (not tracked)
     ../work/run/ncc-panel.ini  simulator configuration with the telnet ports
+
+
+## Lamps, labels and the 316's A register
+
+- Lamps are dark yellow when unlit and bright yellow when lit.  The lamp word
+  is `ITAB XOR (TOFI AND TOFW)`: the NCC flags every IMP whose state changed
+  since the last CLEAR, so at power-up all 32 undriven lines flash together.
+  A real operator presses CLEAR to acknowledge; the panel does it for the
+  exhibit 15 s after it has data and then every `NCC_PANEL_AUTOCLEAR` seconds
+  (default 30, 0 disables), which keeps dead lamps dark and live ones steady.
+- The 32 node names use the same face and size as the front-panel lettering
+  (the switch legends), and their white plates are measured from that font.
+- The 316's sixteen illuminated data buttons show the CPU's A register, most
+  significant bit on button 1, as pressing REGISTER A does on the real
+  machine.  The device publishes A in the status file once per 100 ms; the
+  panel recolours the sixteen button rectangles in place, so a live A costs
+  almost no CPU (a full canvas redraw cost half a Zero 2 core).
