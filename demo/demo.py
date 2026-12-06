@@ -428,10 +428,19 @@ def main():
                            args.logdir, os.path.join(args.logdir, "reader.log")))
         print("  converter, NCC 52 and the printer reader started")
         if args.panel:
+            # A launcher started from ssh has no DISPLAY; the Pi's kiosk
+            # session is Xwayland on :0, and its authority file sits in $HOME.
+            env = dict(os.environ)
+            if "DISPLAY" not in env:
+                env["DISPLAY"] = ":0"
+            if "XAUTHORITY" not in env:
+                auth = os.path.expanduser("~/.Xauthority")
+                if os.path.exists(auth):
+                    env["XAUTHORITY"] = auth
             procs.append(spawn("panel", [sys.executable, os.path.join(ROOT, "panel", "panel.py")],
                                os.path.join(ROOT, "panel"),
-                               os.path.join(args.logdir, "panel.log"), env=dict(os.environ)))
-            print("  panel started")
+                               os.path.join(args.logdir, "panel.log"), env=env))
+            print("  panel started on %s" % env.get("DISPLAY"))
 
     def stop(*_, code=0):
         print("\nstopping")
