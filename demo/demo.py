@@ -113,8 +113,10 @@ def config_text(imp, site, k_lines, base, code, ncc_host):
 def spawn(cmd, cwd, log, env=None):
     os.makedirs(os.path.dirname(log), exist_ok=True)
     f = open(log, "wb")
+    # stdin is a pipe that is never written or closed: the SCP exits on
+    # stdin EOF, which would stop the NCC at its first prompt.
     return subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+                            stdin=subprocess.PIPE, env=env, start_new_session=True)
 
 
 def cpu_seconds(pid):
