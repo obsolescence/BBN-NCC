@@ -46,6 +46,13 @@ SCP (`deposit cpu ss3 1') changed the 303's word 4 from 0o101 to 0o103,
 exactly the SS3 bit from the 3050's SWS table.
 
 Usage: converter.py [--no-translate] [--quiet] [--verbose]
+                    [--imp-bind H:P] [--imp-peer H:P]
+                    [--ncc-bind H:P] [--ncc-peer H:P]
+
+The defaults are the single-machine rig drawn above.  For mode A (the NCC on
+this machine, IMP 5 on another) move the IMP side: --imp-bind 0.0.0.0:12005
+--imp-peer <remote>:<its port>, and attach the remote IMP's hi1 to
+<this machine>:12005.
 """
 
 import select
@@ -58,10 +65,17 @@ MAGIC = 0x48333136
 PFLG_FINAL = 0o1
 PFLG_READY = 0o2
 
-IMP_PORT = 12005          # the IMP sends here
-IMP_DEST = ("127.0.0.1", 12004)
-NCC_PORT = 12007          # the NCC sends here
-NCC_DEST = ("127.0.0.1", 12006)
+# Endpoints.  The defaults are the single-machine rig; each can be moved with
+# a command-line option, which is what the two deployment modes need:
+#
+#   demo (mode B): all local, the defaults.
+#   remote (mode A): the IMP 5 runs elsewhere, so --imp-peer points at that
+#   machine and --imp-bind listens on a reachable address; the remote IMP's
+#   hi1 then attaches to <this host>:<imp-bind port>.
+IMP_BIND = ("127.0.0.1", 12005)   # where the IMP side listens
+IMP_PEER = ("127.0.0.1", 12004)   # where we send to the IMP
+NCC_BIND = ("127.0.0.1", 12007)   # where the NCC side listens
+NCC_PEER = ("127.0.0.1", 12006)   # where we send to the NCC
 
 REPORT_301 = 0o301
 REPORT_302 = 0o302
@@ -91,10 +105,10 @@ def encode(seq, words):
 
 
 class Peer:
-    def __init__(self, name, bind_port, dest):
+    def __init__(self, name, bind, dest):
         self.name = name
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("127.0.0.1", bind_port))
+        self.sock.bind(bind)
         self.sock.setblocking(False)
         self.dest = dest
         self.txseq = 0
@@ -174,13 +188,31 @@ def build_101(w301, w302, w303, src_imp):
     return r
 
 
+def endpoint(spec):
+    """'host:port' (or ':port' for all interfaces) to a (host, port) tuple."""
+    host, _, port = spec.rpartition(":")
+    return (host or "127.0.0.1", int(port))
+
+
 def main():
     translate = "--no-translate" not in sys.argv
     quiet = "--quiet" in sys.argv
     verbose = "--verbose" in sys.argv
+    options = {"--imp-bind": IMP_BIND, "--imp-peer": IMP_PEER,
+               "--ncc-bind": NCC_BIND, "--ncc-peer": NCC_PEER}
+    args = list(sys.argv[1:])
+    i = 0
+    while i < len(args):
+        a = args[i]
+        for name in options:
+            if a == name and i + 1 < len(args):
+                options[name] = endpoint(args[i + 1]); i += 1; break
+            if a.startswith(name + "="):
+                options[name] = endpoint(a.split("=", 1)[1]); break
+        i += 1
 
-    imp = Peer("imp", IMP_PORT, IMP_DEST)
-    ncc = Peer("ncc", NCC_PORT, NCC_DEST)
+    imp = Peer("imp", options["--imp-bind"], options["--imp-peer"])
+    ncc = Peer("ncc", options["--ncc-bind"], options["--ncc-peer"])
 
     last = {}
     pending = {}
@@ -204,8 +236,11 @@ def main():
                "301" if w301 else ("303" if w303 else "--"),
                "+302" if w302 else ""))
 
-    log("converter up: imp %d<-%d, ncc %d<-%d, translate=%s"
-        % (IMP_DEST[1], IMP_PORT, NCC_DEST[1], NCC_PORT, translate))
+    log("converter up: imp %s:%d<-%s:%d, ncc %s:%d<-%s:%d, translate=%s"
+        % (options["--imp-peer"][0], options["--imp-peer"][1],
+           options["--imp-bind"][0], options["--imp-bind"][1],
+           options["--ncc-peer"][0], options["--ncc-peer"][1],
+           options["--ncc-bind"][0], options["--ncc-bind"][1], translate))
 
     try:
         while True:
