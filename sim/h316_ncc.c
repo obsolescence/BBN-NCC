@@ -40,6 +40,7 @@
 #include "sim_tmxr.h"
 
 extern int32 PC;                                        /* for debug messages */
+extern int32 AR;                                        /* A register, for the panel */
 extern int32 dev_int, dev_enb;                          /* interrupt state */
 
 /* ---------------- panel: switches, lamps, alarm ---------------- */
@@ -160,9 +161,13 @@ t_stat ncc_svc (UNIT *uptr)
         }
 
     if ((f = fopen (PANEL_STATUS ".tmp", "w")) != NULL) {
-        fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\n",
+        /* A is published for the 316 half of the panel: its sixteen
+           illuminated data buttons show the A register, as pressing
+           REGISTER A does on the real machine.  One integer at 10 Hz
+           costs nothing next to the emulated CPU. */
+        fprintf (f, "LAMPS %011o\nSW %06o\nALARM %d\nA %06o\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
-                 (int) ncc_alarm);
+                 (int) ncc_alarm, (unsigned int) (AR & 0177777));
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }

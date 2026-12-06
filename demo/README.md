@@ -43,13 +43,21 @@ optionally the panel:
 
     python3 demo/demo.py --list                 # what the topology holds
     python3 demo/demo.py                        # all 42 IMPs, NCC, converter
-    python3 demo/demo.py --imps 12              # only the first 12, to measure
+    python3 demo/demo.py --imps 12              # the 12 IMPs nearest IMP 5
     python3 demo/demo.py --panel                # and the virtual panel
     python3 demo/demo.py --no-ncc               # the network alone
 
+`--imps N` takes the N IMPs *nearest IMP 5* (breadth first over the map), not
+the first N by number: the first twelve IMPs form three unconnected pieces
+with five lines between them, and IMP 5's piece is only {5, 9}, so such a set
+reports two IMPs and nothing else.  Walking out from IMP 5 keeps the started
+network in one piece - twelve IMPs give eleven lines.
+
 Ports: IMP n's line k is UDP 14000 + (n-1)*8 + k-1 on 127.0.0.1, and the NCC
 host interface uses the usual 12004/12005 pair.  IMP 5 gets host 0 (the NCC);
-the other 76 hosts of the map are not run.
+the other 76 hosts of the map are not run.  Line numbers are compacted within
+the started set, because the IMP firmware numbers its modem interfaces 1..n
+and the SIMH units have to match.
 
 Every IMP runs at 1 MIPS (`SET THROTTLE 1000/1`), so the network keeps its
 1973 pace for as long as the machine can carry it.  The launcher prints the

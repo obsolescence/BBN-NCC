@@ -6,7 +6,7 @@ networks/arpanet-1973.json), writes one SIMH configuration per IMP, starts
 them, then the converter and the NCC, and optionally the virtual panel.
 
     demo.py                 all 42 IMPs of the September 1973 map
-    demo.py --imps 12       only the first 12 (by IMP number), to measure
+    demo.py --imps 12       the 12 IMPs nearest IMP 5, to measure
     demo.py --list          show what the topology holds and stop
     demo.py --no-ncc        IMPs only (a network without its NCC)
     demo.py --stop          stop a running demo
@@ -75,15 +75,56 @@ def load(path):
     with open(path) as f:
         topo = json.load(f)
     imps = sorted(topo["imps"], key=lambda i: i["number"])
-    # k = the modem line number of each end, in line order, as the zoo does.
-    count, lines = {}, []
-    for ln in topo["lines"]:
-        a, b = ln["imps"]
-        ka = count.get(a, 0) + 1
-        kb = count.get(b, 0) + 1
-        count[a], count[b] = ka, kb
-        lines.append({"a": a, "b": b, "ka": ka, "kb": kb})
-    return imps, lines
+    return imps, [tuple(ln["imps"]) for ln in topo["lines"]]
+
+
+def nearest(pairs, imps, count):
+    """The `count` IMPs nearest IMP 5, so that the set is one network.
+
+    The first N IMPs by number are a fragmented corner of the 1973 map:
+    among IMPs 1-12 there are five lines in three separate pieces, and IMP
+    5's own piece is only {5, 9} - a demo built that way shows two lamps and
+    nothing else.  Walking out from IMP 5 keeps every started IMP reachable.
+    """
+    every = {i["number"] for i in imps}
+    if not count or count >= len(every):
+        return every
+    adj = {}
+    for a, b in pairs:
+        adj.setdefault(a, []).append(b)
+        adj.setdefault(b, []).append(a)
+    start = 5 if 5 in every else next(iter(every))
+    keep, queue = {start}, [start]
+    while queue and len(keep) < count:
+        n = queue.pop(0)
+        for m in sorted(adj.get(n, ())):
+            if m not in keep:
+                keep.add(m)
+                queue.append(m)
+                if len(keep) >= count:
+                    break
+    return keep
+
+
+def assign(pairs, keep):
+    """Keep the lines among `keep`, numbering each end's lines from 1.
+
+    The IMP firmware numbers its modem interfaces 1..n and the SIMH units
+    have to match, so the numbers are compact within the started set, not
+    the full map's numbering.
+    """
+    order = {n: [] for n in keep}
+    for a, b in pairs:
+        if a in keep and b in keep:
+            order[a].append(b)
+            order[b].append(a)
+    lines = []
+    for a, b in pairs:
+        if a in keep and b in keep:
+            lines.append({"a": a, "b": b,
+                          "ka": order[a].index(b) + 1,
+                          "kb": order[b].index(a) + 1})
+    return lines
 
 
 def lines_of(imp, lines):
@@ -335,7 +376,8 @@ def cpu_seconds(pid):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--topology", default=os.path.join(HERE, "arpanet-1973.json"))
-    ap.add_argument("--imps", type=int, default=0, help="start only the first N IMPs")
+    ap.add_argument("--imps", type=int, default=0,
+                    help="start the N IMPs nearest IMP 5 (a connected set)")
     ap.add_argument("--base", type=int, default=14000, help="first modem UDP port")
     ap.add_argument("--binary", default=os.path.join(ROOT, "backup", "open-simh", "BIN", "h316"))
     ap.add_argument("--code", default=os.path.join(ROOT, "imp"))
@@ -353,7 +395,8 @@ def main():
     if args.stop:
         return do_stop(args.logdir)
 
-    imps, lines = load(args.topology)
+    imps, pairs = load(args.topology)
+    lines = assign(pairs, {i["number"] for i in imps})
     if args.list:
         print("%d IMPs, %d lines" % (len(imps), len(lines)))
         for i in imps:
@@ -364,10 +407,9 @@ def main():
                               for k, p, _ in lines_of(i["number"], lines))))
         return 0
 
-    if args.imps:
-        imps = imps[:args.imps]
-    keep = {i["number"] for i in imps}
-    lines = [ln for ln in lines if ln["a"] in keep and ln["b"] in keep]
+    keep = nearest(pairs, imps, args.imps)
+    imps = [i for i in imps if i["number"] in keep]
+    lines = assign(pairs, keep)
     if not os.path.exists(args.binary):
         raise SystemExit("no simulator at %s (build backup/open-simh first)" % args.binary)
     if not os.path.exists(args.ncc_ini):

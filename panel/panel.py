@@ -75,8 +75,8 @@ CREAM = "#E6D3B3"
 LABEL = "#F2EAD3"                   # slightly yellowed white, lamp names
 BRASS = "#8A6B45"
 BRASS_LIGHT = "#C9A46A"
-LAMP_ON = "#FFB347"
-LAMP_OFF = "#3A2A1E"
+LAMP_ON = "#FFD84A"                  # bright yellow, lit
+LAMP_OFF = "#4A3A10"                 # dark yellow, unlit
 BTN = "#C9B48F"
 BTN_TXT = "#2A1810"
 PAPER = "#F3E9C8"                   # slightly yellowed paper
@@ -321,6 +321,7 @@ class Net(threading.Thread):
             return None
         lamps = sw = None
         alarm = 0
+        reg_a = 0
         for line in text.splitlines():
             parts = line.split()
             if len(parts) != 2:
@@ -334,11 +335,13 @@ class Net(threading.Thread):
                     sw = int(parts[1], 8)
                 elif parts[0] == "ALARM":
                     alarm = int(parts[1])
+                elif parts[0] == "A":
+                    reg_a = int(parts[1], 8)
             except ValueError:
                 return None
         if lamps is None or sw is None:
             return None
-        return (lamps, sw, alarm)
+        return (lamps, sw, alarm, reg_a)
 
     @staticmethod
     def write_cmd(word):
@@ -377,6 +380,9 @@ class Panel:
 
         self.lamps = 0
         self.alarm = 0
+        self.reg_a = 0
+        self._clear_at = None
+        self._clear_done = False
         self.sw_state = [False] * 16
         self.bank = False
         self.panel_ok = False
@@ -482,10 +488,12 @@ class Panel:
                 msg = self.q.get_nowait()
                 kind = msg[0]
                 if kind == "state":
-                    _, lamps, sw, alarm = msg
-                    changed = (lamps != self.lamps or alarm != self.alarm)
+                    _, lamps, sw, alarm, reg_a = msg
+                    changed = (lamps != self.lamps or alarm != self.alarm
+                               or reg_a != self.reg_a)
                     self.lamps = lamps
                     self.alarm = alarm
+                    self.reg_a = reg_a
                     if alarm and self.last_bell == 0.0:
                         self.root.bell()
                         self.last_bell = time.time()
@@ -500,6 +508,18 @@ class Panel:
                         self.redraw()
         except queue.Empty:
             pass
+
+        # The NCC flags every IMP whose state changed since the last CLEAR.
+        # At power-up that is all 32 undriven lines at once, so every dead
+        # lamp flashes; a real operator presses CLEAR to acknowledge.  Do it
+        # once, a few seconds after the panel has data, so the dead lamps
+        # stay dark and only later changes blink.
+        if self.panel_ok and self._clear_at is None:
+            self._clear_at = time.time() + 4.0
+        if (self._clear_at is not None and not self._clear_done
+                and time.time() >= self._clear_at):
+            self._clear_done = True
+            self.pulse_clear()
 
         if self.alarm:
             now = time.time()
@@ -550,6 +570,18 @@ class Panel:
         self.fullscreen = not self.fullscreen
         self._apply_fullscreen()
         return "break"
+
+    def switch_word(self):
+        word = 0xFFFF                   # active low: all switches up
+        for j, on in enumerate(self.sw_state):
+            if on:
+                word &= ~(1 << j)
+        return word
+
+    def pulse_clear(self):
+        """Momentarily press CLEAR (switch 1, active low), then release."""
+        Net.write_cmd(self.switch_word() & ~1)
+        self.root.after(500, lambda: Net.write_cmd(self.switch_word()))
 
     def toggle(self, i):
         self.sw_state[i] = not self.sw_state[i]
@@ -607,7 +639,10 @@ class Panel:
         cell_w = lw / 4
         cell_h = lh / 8
         r = min(cell_w, cell_h) * 0.30
-        lbl_size = max(3, int(h * 0.013))
+        # Node names on the white labels use the same face and size as the
+        # front-panel lettering (the switch legends, sized in redraw), so the
+        # labels grow with it.
+        lbl_size = self.hfs
         ent = self._lbl_cache.get(lbl_size)
         if ent is None:
             f = tkfont.Font(family=self.ui, size=lbl_size)
@@ -639,7 +674,7 @@ class Panel:
             if on:
                 c.create_oval(lx - r * 0.5, cy - r * 0.55,
                               lx - r * 0.1, cy - r * 0.15,
-                              fill="#FFE3B0", outline="")
+                              fill="#FFF4C2", outline="")
             name = NODE_NAMES[i]
             if name:
                 tx = lx + r + cell_w * 0.05
@@ -713,9 +748,13 @@ class Panel:
         n = 16
         for i in range(n):
             cx = bx0 + bw * (i + 0.5) / n
+            # On a 316 the data entry buttons are illuminated: pressing
+            # REGISTER A displays the A register through them.  We show A
+            # always, most significant bit on button 1.
+            lit = bool((self.reg_a >> (15 - i)) & 1)
             c.create_rectangle(cx - bw / n * 0.34, by - bh / 2,
                                cx + bw / n * 0.34, by + bh / 2,
-                               fill=BTN, outline=EDGE)
+                               fill=LAMP_ON if lit else BTN, outline=EDGE)
             c.create_text(cx, by, text=str(i + 1), fill=BTN_TXT,
                           font=(self.ui, hfs))
         c.create_rectangle(x + w * 0.865, by - bh / 2, x + w * 0.965, by + bh / 2,
