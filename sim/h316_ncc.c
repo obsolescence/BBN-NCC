@@ -178,7 +178,7 @@ t_stat ncc_svc (UNIT *uptr)
                  "SCANS %u\nLAMPW %u\nPC %06o\nRTC %u\nENB %o\n"
                  "XENB %o\nXINT %o\n"
                  "M1707 %06o\nM0503 %06o\nM0470 %06o\nM2705 %06o\nM0127 %06o\n"
-                 "RTCI %u\nRCNT %06o\n",
+                 "RTCI %u\nRCNT %06o\nV102 %06o\nV100 %06o\nV063 %06o\n",
                  (unsigned int) ncc_lamps, (unsigned int) ncc_sw,
                  (int) ncc_alarm, (unsigned int) (AR & 0177777),
                  (unsigned int) ncc_scans, (unsigned int) ncc_lampw,
@@ -188,7 +188,9 @@ t_stat ncc_svc (UNIT *uptr)
                  (unsigned int) M[01707], (unsigned int) M[00503],
                  (unsigned int) M[00470], (unsigned int) M[02705],
                  (unsigned int) M[00127], (unsigned int) rtc_irqs,
-                 (unsigned int) rtc_last_count);
+                 (unsigned int) rtc_last_count,
+                 (unsigned int) M[00102], (unsigned int) M[00100],
+                 (unsigned int) M[00063]);
         fclose (f);
         rename (PANEL_STATUS ".tmp", PANEL_STATUS);
         }
