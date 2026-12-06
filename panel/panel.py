@@ -381,14 +381,16 @@ class Panel:
         self.lamps = 0
         self.alarm = 0
         self.reg_a = 0
-        # Seconds after the first status data before the panel presses CLEAR
-        # once (0 disables it).
+        # The NCC flags every IMP that changed state since the last CLEAR,
+        # so at power-up all 32 lines flash until an operator presses CLEAR.
+        # The panel presses it once shortly after it has data and then every
+        # NCC_PANEL_AUTOCLEAR seconds (0 disables), which keeps the dead
+        # lamps dark and the live ones steady, as a real operator would.
         try:
-            self.clear_delay = float(os.environ.get("NCC_PANEL_AUTOCLEAR", "4"))
+            self.clear_delay = float(os.environ.get("NCC_PANEL_AUTOCLEAR", "30"))
         except ValueError:
-            self.clear_delay = 4.0
+            self.clear_delay = 30.0
         self._clear_at = None
-        self._clear_done = False
         self.sw_state = [False] * 16
         self.bank = False
         self.panel_ok = False
@@ -526,10 +528,9 @@ class Panel:
         # once, a few seconds after the panel has data, so the dead lamps
         # stay dark and only later changes blink.
         if self.panel_ok and self._clear_at is None and self.clear_delay > 0:
+            self._clear_at = time.time() + 15.0
+        if (self._clear_at is not None and time.time() >= self._clear_at):
             self._clear_at = time.time() + self.clear_delay
-        if (self._clear_at is not None and not self._clear_done
-                and time.time() >= self._clear_at):
-            self._clear_done = True
             self.pulse_clear()
 
         if self.alarm:
