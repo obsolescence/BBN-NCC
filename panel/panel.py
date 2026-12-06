@@ -436,7 +436,10 @@ class Panel:
         self.relayout()
         self.redraw()
         self.pump()
-        self.root.after(250, self._apply_fullscreen)
+        # labwc/Xwayland can drop the request even after the first re-assert,
+        # so try a few times while the panel is meant to be fullscreen.
+        for delay in (250, 1200, 2500):
+            self.root.after(delay, self._apply_fullscreen)
 
     # ------------------------------------------------------------ plumbing
 
