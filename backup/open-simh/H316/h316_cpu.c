@@ -264,6 +264,8 @@ typedef struct {
 
 uint16 M[MAXMEMSIZE] = { 0 };                           /* memory */
 int32 saved_AR = 0;                                     /* A register */
+int32 AR = 0;                                           /* A register, live: the
+                                                           NCC panel publishes it */
 int32 saved_BR = 0;                                     /* B register */
 int32 saved_XR = 0;                                     /* X register */
 int32 XR = 0;                                           /* live copy - must be global */
@@ -402,7 +404,7 @@ DEVICE cpu_dev = {
 
 t_stat sim_instr (void)
 {
-int32 AR, BR, MB, Y = 0, t1, t2, t3, skip, dev;
+int32 BR, MB, Y = 0, t1, t2, t3, skip, dev;
 uint32 ut;
 t_bool iack;                                            // [RLA] TRUE if an interrupt was taken this cycle
 t_stat reason;
