@@ -1176,7 +1176,15 @@ int32 cpu_ext_interrupt (void) {
       //   Extended interrupts are edge triggered (see above) - when this
       // interrupt is granted, clear the request ...
       CLR_EXT_INT(m);
-      return cpu_interrupt(M_INT+i);
+      /*   The vector table entry holds the address of the vector word, not
+         the handler: entry 0o102 holds 0o2000 (TOR, the clock's return
+         word) and the clock handler starts at 0o2001; entry 0o103 holds
+         0o3000 (BTRP) and that handler starts at 0o3001.  Passing the
+         table address (the old code) stored the return address into the
+         table itself and jumped to entry+1, which destroyed the table and
+         sent every later interrupt of that device into the weeds - the
+         NCC's clock then never ran its 25 ms service at all. */
+      return cpu_interrupt(M[M_INT+i]);
     }
   }
   //   If we get here, it means that we were called with no interrupt bits set.
